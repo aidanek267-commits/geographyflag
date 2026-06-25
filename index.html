@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Угадай флаг</title>
+    <style>
+        /* CSS БӨЛҮМҮ */
+        :root {
+            --primary: #3498db;
+            --success: #2ecc71;
+            --error: #e74c3c;
+            --dark: #2c3e50;
+            --bg: #f4f7f6;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: var(--bg);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        #game-container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 450px;
+            text-align: center;
+        }
+
+        .hidden { display: none; }
+
+        .header-info {
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+
+        #timer {
+            font-size: 24px;
+            color: var(--error);
+            margin-bottom: 10px;
+        }
+
+        .flag-wrapper {
+            height: 180px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        #flag-display {
+            max-width: 100%;
+            max-height: 100%;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        button {
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            background: var(--primary);
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            transition: 0.2s;
+        }
+
+        button:hover { filter: brightness(1.1); }
+
+        .correct { background-color: var(--success) !important; }
+        .wrong { background-color: var(--error) !important; animation: shake 0.4s; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+
+        .feedback {
+            margin-top: 15px;
+            height: 20px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="auth-screen" class="screen">
+        <h1>Flag Quiz</h1>
+        <p>Введите ваше имя для начала:</p>
+        <input type="text" id="player-name-input" placeholder="Ваше имя..." maxlength="15">
+        <br><br>
+        <button onclick="game.start()">Начать игру</button>
+    </div>
+
+    <div id="game-screen" class="screen hidden">
+        <div class="header-info">
+            <span id="display-name"></span>
+            <span id="score-board">Счет: 0/0</span>
+        </div>
+        
+        <div id="timer">15</div>
+        <div class="flag-wrapper">
+            <img id="flag-display" src="" alt="Флаг">
+        </div>
+        
+        <div class="options-grid" id="options-container"></div>
+        <div id="feedback" class="feedback"></div>
+    </div>
+
+    <div id="final-screen" class="screen hidden">
+        <h2>Результаты</h2>
+        <p id="final-stats"></p>
+        <button onclick="game.reset()">Играть снова</button>
+    </div>
+</div>
+
+<script>
+/* JAVASCRIPT БӨЛҮМҮ */
+const countries = [
+    { name: "Россия", code: "ru" }, { name: "США", code: "us" }, { name: "Китай", code: "cn" },
+    { name: "Франция", code: "fr" }, { name: "Германия", code: "de" }, { name: "Япония", code: "jp" },
+    { name: "Бразилия", code: "br" }, { name: "Индия", code: "in" }, { name: "Египет", code: "eg" },
+    { name: "Австралия", code: "au" }, { name: "Италия", code: "it" }, { name: "Канада", code: "ca" },
+    { name: "Мексика", code: "mx" }, { name: "Испания", code: "es" }, { name: "Аргентина", code: "ar" },
+    { name: "Турция", code: "tr" }, { name: "Южная Корея", code: "kr" }, { name: "Греция", code: "gr" },
+    { name: "ЮАР", code: "za" }, { name: "Таиланд", code: "th" }, { name: "Нидерланды", code: "nl" },
+    { name: "Швейцария", code: "ch" }, { name: "Норвегия", code: "no" }, { name: "Польша", code: "pl" },
+    { name: "Украина", code: "ua" }, { name: "Вьетнам", code: "vn" }, { name: "Португалия", code: "pt" },
+    { name: "Швеция", code: "se" }, { name: "Казахстан", code: "kz" }, { name: "Финляндия", code: "fi" },
+    { name: "Австрия", code: "at" }, { name: "Индонезия", code: "id" }, { name: "Бельгия", code: "be" },
+    { name: "Дания", code: "dk" }, { name: "Чехия", code: "cz" }, { name: "Израиль", code: "il" },
+    { name: "Чили", code: "cl" }, { name: "Перу", code: "pe" }, { name: "Марокко", code: "ma" },
+    { name: "Сингапур", code: "sg" }, { name: "Ирландия", code: "ie" }, { name: "Колумбия", code: "co" },
+    { name: "Венгрия", code: "hu" }, { name: "Ямайка", code: "jm" }, { name: "Куба", code: "cu" },
+    { name: "Исландия", code: "is" }, { name: "ОАЭ", code: "ae" }, { name: "Новая Зеландия", code: "nz" },
+    { name: "Пакистан", code: "pk" }, { name: "Нигерия", code: "ng" }
+];
+
+const game = {
+    playerName: "",
+    score: 0,
+    attempts: 0,
+    currentCountry: null,
+    timer: null,
+    timeLeft: 15,
+    isLocked: false,
+
+    start() {
+        const input = document.getElementById('player-name-input');
+        if (!input.value.trim()) return alert("Введите имя!");
+        
+        this.playerName = input.value;
+        this.score = 0;
+        this.attempts = 0;
+        
+        document.getElementById('display-name').innerText = this.playerName;
+        document.getElementById('auth-screen').classList.add('hidden');
+        document.getElementById('game-screen').classList.remove('hidden');
+        
+        this.nextQuestion();
+    },
+
+    nextQuestion() {
+        if (this.attempts >= 10) return this.finish();
+        
+        this.isLocked = false;
+        this.timeLeft = 15;
+        document.getElementById('feedback').innerText = "";
+        
+        this.currentCountry = countries[Math.floor(Math.random() * countries.length)];
+        
+        let options = [this.currentCountry.name];
+        while(options.length < 4) {
+            let rand = countries[Math.floor(Math.random() * countries.length)].name;
+            if(!options.includes(rand)) options.push(rand);
+        }
+        options.sort(() => Math.random() - 0.5);
+
+        document.getElementById('flag-display').src = `https://flagcdn.com/w640/${this.currentCountry.code}.png`;
+        const container = document.getElementById('options-container');
+        container.innerHTML = "";
+        
+        options.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.innerText = opt;
+            btn.onclick = () => this.checkAnswer(opt, btn);
+            container.appendChild(btn);
+        });
+
+        this.startTimer();
+    },
+
+    startTimer() {
+        clearInterval(this.timer);
+        document.getElementById('timer').innerText = this.timeLeft;
+        this.timer = setInterval(() => {
+            this.timeLeft--;
+            document.getElementById('timer').innerText = this.timeLeft;
+            if(this.timeLeft <= 0) this.checkAnswer(null);
+        }, 1000);
+    },
+
+    checkAnswer(answer, btn) {
+        if (this.isLocked) return;
+        this.isLocked = true;
+        clearInterval(this.timer);
+        this.attempts++;
+
+        const feedback = document.getElementById('feedback');
+        
+        if (answer === this.currentCountry.name) {
+            this.score++;
+            if(btn) btn.classList.add('correct');
+            feedback.innerText = "Верно!";
+            feedback.style.color = "var(--success)";
+        } else {
+            if(btn) btn.classList.add('wrong');
+            feedback.innerText = `Ошибка! Это ${this.currentCountry.name}`;
+            feedback.style.color = "var(--error)";
+        }
+
+        document.getElementById('score-board').innerText = `Счет: ${this.score}/${this.attempts}`;
+        setTimeout(() => this.nextQuestion(), 2000);
+    },
+
+    finish() {
+        document.getElementById('game-screen').classList.add('hidden');
+        document.getElementById('final-screen').classList.remove('hidden');
+        document.getElementById('final-stats').innerText = 
+            `${this.playerName}, вы набрали ${this.score} из 10 очков!`;
+    },
+
+    reset() {
+        document.getElementById('final-screen').classList.add('hidden');
+        document.getElementById('auth-screen').classList.remove('hidden');
+        document.getElementById('player-name-input').value = "";
+    }
+};
+</script>
+</body>
+</html>
